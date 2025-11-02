@@ -1,0 +1,105 @@
+from django.core.management.base import BaseCommand
+from django.contrib.auth import get_user_model
+from mines.models import Mine
+from dashboard.models import FuelConsumption, DailyReport
+from datetime import date, timedelta
+import random
+
+User = get_user_model()
+
+class Command(BaseCommand):
+    help = 'ایجاد داده‌های نمونه برای تست'
+
+    def handle(self, *args, **kwargs):
+        self.stdout.write('🚀 شروع ساخت داده‌های نمونه...')
+        
+        # 1. ایجاد کاربران نمونه
+        user, created = User.objects.get_or_create(
+            username='test_engineer',
+            defaults={
+                'email': 'engineer@mine.com',
+                'role': 'engineer',
+                'first_name': 'احمد',
+                'last_name': 'محمدی',
+                'organization': 'شرکت معدنی ایران',
+            }
+        )
+        if created:
+            user.set_password('test123456')
+            user.save()
+            self.stdout.write(self.style.SUCCESS('✅ کاربر نمونه ساخته شد'))
+        
+        # 2. ایجاد معادن نمونه
+        mines_data = [
+            {
+                'name': 'معدن طلای سنگان',
+                'mine_type': 'open_pit',
+                'status': 'active',
+                'latitude': 36.7525,
+                'longitude': 59.2217,
+                'area_hectares': 120.5,
+                'description': 'معدن طلای روباز با ظرفیت استخراج بالا',
+            },
+            {
+                'name': 'معدن مس سرچشمه',
+                'mine_type': 'open_pit',
+                'status': 'active',
+                'latitude': 29.9717,
+                'longitude': 55.8983,
+                'area_hectares': 500.0,
+                'description': 'یکی از بزرگترین معادن مس ایران',
+            },
+            {
+                'name': 'معدن زغال‌سنگ البرز',
+                'mine_type': 'underground',
+                'status': 'development',
+                'latitude': 35.6892,
+                'longitude': 51.3890,
+                'area_hectares': 80.0,
+            }
+        ]
+        
+        created_mines = []
+        for mine_data in mines_data:
+            mine, created = Mine.objects.get_or_create(
+                name=mine_data['name'],
+                defaults={**mine_data, 'owner': user}
+            )
+            created_mines.append(mine)
+            if created:
+                self.stdout.write(self.style.SUCCESS(f'✅ معدن "{mine.name}" ساخته شد'))
+        
+        # 3. ایجاد داده‌های مصرف سوخت (30 روز گذشته)
+        vehicle_types = ['truck', 'excavator', 'loader', 'dozer']
+        for mine in created_mines:
+            for i in range(30):
+                fuel_date = date.today() - timedelta(days=i)
+                for vehicle_type in vehicle_types:
+                    FuelConsumption.objects.get_or_create(
+                        mine=mine,
+                        date=fuel_date,
+                        vehicle_type=vehicle_type,
+                        vehicle_id=f'{vehicle_type.upper()}-{random.randint(1, 5)}',
+                        defaults={
+                            'fuel_amount': random.uniform(200, 800),
+                            'operation_hours': random.uniform(8, 16),
+                        }
+                    )
+        self.stdout.write(self.style.SUCCESS('✅ داده‌های مصرف سوخت ساخته شد'))
+        
+        # 4. ایجاد گزارش‌های روزانه (30 روز گذشته)
+        for mine in created_mines:
+            for i in range(30):
+                report_date = date.today() - timedelta(days=i)
+                DailyReport.objects.get_or_create(
+                    mine=mine,
+                    date=report_date,
+                    defaults={
+                        'ore_extracted': random.uniform(1000, 5000),
+                        'waste_removed': random.uniform(2000, 8000),
+                        'operating_hours': random.uniform(18, 24),
+                    }
+                )
+        self.stdout.write(self.style.SUCCESS('✅ گزارش‌های روزانه ساخته شد'))
+        
+        self.stdout.write(self.style.SUCCESS('🎉 تمام داده‌های نمونه با موفقیت ساخته شدند!'))
